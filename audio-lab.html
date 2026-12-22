@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Audio lab</title>
+<style>
+  body { font: 13px system-ui; background: #14161a; color: #dde; margin: 20px; }
+  button { margin: 2px; background: #262a33; color: #dde; border: 1px solid #3b4252; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+  button:hover { background: #38405a; } button.wait { opacity: .4; }
+  h3 { margin: 14px 0 4px; } label { margin-right: 14px; } #stat { font-family: ui-monospace, monospace; color: #9ab; }
+</style>
+<h2>Audio lab</h2>
+<p><button id="unlock">Start audio</button> <span id="stat">not started</span></p>
+<p>
+  <label>Act <select id="act"><option>1<option>2<option>3<option>4<option>5</select></label>
+  <label>Intensity <input id="int" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+  <label>Master <input id="master" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+  <label>SFX <input id="sfx" type="range" min="0" max="1" step="0.01" value="0.9"></label>
+  <label>Music <input id="music" type="range" min="0" max="1" step="0.01" value="0.6"></label>
+  <label><input id="paused" type="checkbox"> paused</label>
+  <label><input id="slow" type="checkbox"> bullet time</label>
+  <label>Surface <select id="surface"><option>stone<option>metal<option>snow<option>grass<option>flesh</select></label>
+  <label>Level <input id="level" type="number" min="2" max="8" value="2" style="width:3em"></label>
+  <label>Distance <input id="dist" type="range" min="0" max="100" value="0"> (0 = 2D)</label>
+  <button id="chaos">Chaos: 60 deaths + everything</button>
+</p>
+<h3>Music</h3><div id="moods"></div>
+<h3>Sound effects</h3><div id="list"></div>
+<script type="module">
+  import { createBus } from '/src/core/bus.js';
+  import { createState } from '/src/core/state.js';
+  import { createAudio } from '/src/slices/audio/index.js';
+  import { RECIPES } from '/src/slices/audio/recipes.js';
+  import { SONGS, MOODS } from '/src/slices/audio/songs.js';
+  import { measure } from '/src/slices/audio/bank.js';
+
+  const $ = (id) => document.getElementById(id);
+  const bus = createBus(), state = createState();
+  state.mode = 'playing';
+  state.run = { intensity: 0.5 };
+  state.settings = { volume: { master: 0.8, sfx: 0.9, music: 0.6 } };
+  const audio = createAudio(state, bus);
+  window.lab = { bus, state, audio, RECIPES, SONGS, MOODS, measure };
+
+  const play = (id) => {
+    const d = +$('dist').value, a = Math.random() * 6.28;
+    bus.emit('sfx', { id, surface: $('surface').value, level: +$('level').value, pos: d ? { x: Math.sin(a) * d, y: 1, z: Math.cos(a) * d } : undefined });
+  };
+  const chaos = () => {
+    const at = () => ({ x: Math.random() * 40 - 20, y: 1, z: Math.random() * 40 - 20 });
+    for (let i = 0; i < 60; i++) bus.emit('sfx', { id: 'enemy_death', pos: at() });
+    for (const id in RECIPES) bus.emit('sfx', { id, pos: at() });
+  };
+  window.lab.chaos = chaos;
+  $('unlock').onclick = () => bus.emit('audio:unlock');
+  $('chaos').onclick = chaos;
+  for (const mood of MOODS) {
+    const b = document.createElement('button');
+    b.textContent = mood;
+    b.onclick = () => { bus.emit('audio:unlock'); bus.emit('music', { mood, act: +$('act').value }); };
+    $('moods').append(b);
+  }
+  const btn = {};
+  for (const id in RECIPES) {
+    const b = btn[id] = document.createElement('button');
+    b.textContent = id;
+    b.className = 'wait';
+    b.onclick = () => { bus.emit('audio:unlock'); play(id); };
+    $('list').append(b);
+  }
+  let last = performance.now(), n = 0;
+  (function frame(now = performance.now()) {
+    requestAnimationFrame(frame);
+    for (const k of ['master', 'sfx', 'music']) state.settings.volume[k] = +$(k).value;
+    state.run.intensity = +$('int').value;
+    state.mode = $('paused').checked ? 'paused' : 'playing';
+    state.timeScale = $('slow').checked ? 0.4 : 1;
+    audio.update((now - last) / 1000);
+    last = now;
+    const { ctx, bank, player, music } = audio.debug;
+    if (!ctx || n++ % 15) return;
+    for (const id in btn) if (player.meta[id].ready) btn[id].className = '';
+    $('stat').textContent = `${ctx.state} | rendered ${bank.stats.count}, waiting ${bank.pending} | voices ${player.active} | ${(bank.stats.bytes / 1e6).toFixed(0)} MB | ${music.current ? music.current.song.name + ', section ' + music.current.section : 'no song'}`;
+  })();
+</script>

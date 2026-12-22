@@ -1,0 +1,15 @@
+// Shop slice: what scrap buys. The menu draws it, this decides prices.
+export function createShop(state, bus) {
+  let n = {}; const own = (k) => n[k] || 0, P = state.player;
+  const G = [
+    { id: 'cardpack', icon: 'cards', name: 'Extra Card', desc: 'Take one more card from this offer', cost: () => 110 + own('cardpack') * 45, can: () => state.offer?.picks > 0 && state.mode === 'offer' && state.run.phase === 'offer' && own('packNow') < 2 },
+    { id: 'medkit', icon: 'heart', name: 'Full Repair', desc: 'Back to full health', cost: () => 45, can: () => P.hp < P.maxHp - 1 }, { id: 'armor', icon: 'shield', name: 'Armor Plate', desc: '+25 armor', cost: () => 50, can: () => P.armor < P.maxArmor }, { id: 'grenades', icon: 'bomb', name: 'Grenade Crate', desc: 'Fill your grenades', cost: () => 45, can: () => state.weapons.grenades < state.weapons.grenadeMax },
+    { id: 'tune', icon: 'bullet', name: 'Gunsmith', desc: 'A big chunk of XP for both guns', cost: () => 120 + own('tune') * 50, can: () => state.weapons.slots.some((g) => state.weapons.level[g] < 5) }, { id: 'jetpack', icon: 'jet', name: 'Jetpack', desc: 'Hold Space in the air to fly', cost: () => 320, can: () => !P.jet.owned }, { id: 'jetFuel', icon: 'jet', name: 'Bigger Tank', desc: '+0.7s of jetpack flight', cost: () => 140 + own('jetFuel') * 70, can: () => P.jet.owned && own('jetFuel') < 4 },
+    { id: 'drone', icon: 'drone', name: 'Combat Drone', desc: 'Shoots whatever you can see', cost: () => 240 + state.drones.guns * 130, can: () => state.drones.guns < state.drones.max }, { id: 'repairDrone', icon: 'drone', name: 'Repair Drone', desc: 'Slowly heals you, even in a fight', cost: () => 280, can: () => !state.drones.repair }, { id: 'collector', icon: 'scrap', name: 'Collector Drone', desc: 'Pickups fly in from three times as far', cost: () => 150, can: () => !state.drones.collector }, { id: 'mech', icon: 'mech', name: 'Call the Mech', desc: 'Pilot a walking tank until it breaks', cost: () => 800, can: () => !state.mech.active && !state.mech.pending },
+  ];
+  const price = (g) => Math.round(g.cost() * (1 + ((state.run?.wave || 1) - 1) * 0.05) / 5) * 5; // scrap income grows, so prices do too
+  state.shop = { list: () => G.map((g) => ({ ...g, cost: price(g), ok: g.can() })).filter((g) => g.ok || ['medkit', 'armor', 'grenades'].includes(g.id)) };
+  bus.on('run:start', ({ resume }) => { n = { ...(resume?.shop || {}) }; }); bus.on('run:collect', ({ data }) => { data.shop = { ...n }; }); bus.on('offer:open', () => { n.packNow = 0; });
+  bus.on('shop:purchase', ({ id }) => { const g = G.find((x) => x.id === id), c = g && price(g); if (!g || !g.can() || state.run.scrap < c) { bus.emit('sfx', { id: 'denied' }); return; } bus.emit('scrap:spend', { amount: c }); n[id] = own(id) + 1; if (id === 'cardpack') { n.packNow = own('packNow') + 1; bus.emit('offer:more'); } if (id === 'tune') for (const w of state.weapons.slots) bus.emit('weapon:xp', { id: w, amount: 12 }); bus.emit('shop:buy', { item: id }); bus.emit('sfx', { id: 'buy' }); bus.emit('shop:changed'); });
+  return { update() {} };
+}

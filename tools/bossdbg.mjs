@@ -1,0 +1,8 @@
+// node tools/bossdbg.mjs : fire at each boss with a mid-run rifle; log health over time, phases and damage by source
+import { open } from './lib.mjs';
+const g = await open({ width: 320, height: 200 });
+await g.page.evaluate(() => { window.__g.state.frozen = true; });
+for (const s of [1, 2, 3, 4, 5]) console.log(await g.page.evaluate((s) => { const { state: S, bus, debug } = window.__g; debug.start('normal'); S.god = true; bus.emit('weapon:xp', { id: 'rifle', amount: 99 }); debug.wave(s * 7); let t = 0, log = [], by = {}, hist = []; const f = ({ enemy: e, amount, source, part, dot }) => { if (e.boss) { const k = `${dot ? 'dot' : source}/${part}`; by[k] = (by[k] || 0) + amount; } }; bus.on('enemy:hit', f); bus.on('hud:banner', (b) => log.push(`${t.toFixed(0)}s ${b.title}`)); let t0 = null, max = 0; const P = S.player, name = [];
+  while (t < 150) { const b = S.enemies.bosses[0]; if (b) { if (t0 === null) { t0 = t; name.push(b.type, b.maxHp); } const h = b.hit.find((q) => q.part === 'weak' || q.part === 'head') || b.center, dx = h.x - P.eye.x, dy = h.y - P.eye.y, dz = h.z - P.eye.z; P.yaw = Math.atan2(-dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); S.input.fire = b.los && Math.random() < 0.6; if (Math.round(t * 60) % 300 === 0) hist.push(`${t.toFixed(0)}s:${Math.round(b.hp / b.maxHp * 100)}%`); if (b.dist > 30) { P.pos.x += dx * 0.004; P.pos.z += dz * 0.004; } } else if (t0 !== null) break; debug.simulate(1 / 60, false); t += 1 / 60; }
+  return `${name} fight ${(t - t0).toFixed(0)}s | ${hist.join(' ')} | ${Object.entries(by).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ')} | ${log.slice(-6).join('; ')}`; }, s));
+await g.close();

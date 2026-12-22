@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini FPS 3</title>
+<meta name="description" content="A fast roguelike arena shooter in your browser. Five worlds, evolving guns, ridiculous builds.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0f16'/><path d='M7 8h18v4H11v3h11v4H11v5H7z' fill='%23ffb23a'/></svg>">
+<style>
+html,body{margin:0;height:100%;background:#07090d;overflow:hidden;color:#e9eef5;font-family:'Rajdhani',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0;width:100%!important;height:100%!important;display:block}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:#07090d;z-index:100;transition:opacity .5s;font:700 20px 'Chakra Petch',system-ui;letter-spacing:.02em;color:#ffb23a}
+#boot.done{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="boot">Building the world…</div>
+<div id="hud"></div>
+<div id="ui"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
