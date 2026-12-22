@@ -34,7 +34,7 @@ export function createShots(state, bus) {
 
   const api = {
     list, zones, waves,
-    clear() { list.length = waves.length = zones.length = pend.length = 0; geo.instanceCount = 0; },
+    clear() { list.length = waves.length = zones.length = pend.length = 0; geo.instanceCount = 0; bus.emit('fx:calm'); },
     // o: {x,y,z, dx,dy,dz (unit), speed, r, dmg, color, src, splash, home, life, grav}
     fire(o) {
       if (list.length >= MAX) list.shift();

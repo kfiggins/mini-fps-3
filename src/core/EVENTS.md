@@ -38,7 +38,7 @@ Player `pos` is the **feet**; use `state.player.eye` for the camera point.
 
 ## Presentation
 `sfx {id, pos?, vol?, pitch?, level?, surface?}` · `music {mood, act}` · `audio:unlock` ·
-`fx:*` · `light {pos,color,intensity,dist,life}` · `shake n` · `hitstop {dur, scale}` ·
+`fx:*` (`fx:calm`: enemy attacks were cancelled, drop their ground markers) · `light {pos,color,intensity,dist,life}` · `shake n` · `hitstop {dur, scale}` ·
 `hud:banner {title, sub, color, big?}` · `hud:feed {text,color}` · `hud:warn {text}` · `hud:callout {text,level}` · `hud:kill {…}` ·
 `key {code}` · `keyup {code}` · `wheel {dir}` · `input:unlocked`
 

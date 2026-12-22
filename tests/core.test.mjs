@@ -10,6 +10,7 @@ import { TYPES } from '../src/slices/enemies/types.js';
 import { PERKS } from '../src/slices/meta/index.js';
 import { createBus } from '../src/core/bus.js';
 import { CollisionWorld } from '../src/core/collide.js';
+import { Ring, quad } from '../src/slices/fx/ring.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
@@ -64,4 +65,13 @@ test('bus delivers in order and survives emitting inside a handler', () => {
 });
 test('collision world: rays miss an empty world and stop at the floor', () => {
   const w = new CollisionWorld(20, 0); assert.ok(!w.raycast(0, 2, 0, 1, 0, 0, 10)); assert.ok(w.raycast(0, 2, 0, 0, -1, 0, 10)); assert.ok(Math.abs(w.hit.t - 2) < 0.01);
+});
+
+test('cleared effects are dead by the shader rule (age / life >= 1)', () => {
+  const r = new Ring({ add() {} }, quad(), { aP: 3, aT: 2 }, 8, undefined);
+  const live = (now) => { let n = 0; for (let i = 0; i < 8; i++) { const t = now - r.a.aT.getX(i), k = t / r.a.aT.getY(i); if (!(t < 0 || k >= 1)) n++; } return n; };
+  assert.equal(live(5), 0, 'fresh pool');
+  for (let i = 0; i < 3; i++) r.a.aT.array.set([5, 2], r.next(5, 2) * 2);
+  assert.equal(live(6), 3); assert.equal(live(7.5), 0, 'expired');
+  r.clear(); assert.equal(live(6), 0, 'cleared');
 });

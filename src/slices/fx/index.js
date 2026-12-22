@@ -84,12 +84,15 @@ export function createFx(state, bus) {
       else { float d = r - (0.5 + vS * vK.z); float w = smoothstep(0.75, 0.0, abs(d)) + smoothstep(-3.0, 0.0, d) * step(d, 0.0) * 0.35; c = (vC * 2.4 + 0.3) * w * smoothstep(1.0, 0.85, vT); }
       gl_FragColor = vec4(c, a); }`,
   }), 21);
-  function mark(p, r, color, life, kind, speed = 0) { const t = now(), i = marks.next(t, life), a = marks.a, c = rgb(color), j = i * 3; a.aP.array[j] = p.x; a.aP.array[j + 1] = p.y; a.aP.array[j + 2] = p.z; a.aC.array[j] = c[0]; a.aC.array[j + 1] = c[1]; a.aC.array[j + 2] = c[2]; a.aT.array[i * 2] = t; a.aT.array[i * 2 + 1] = life; a.aK.array[j] = r; a.aK.array[j + 1] = kind; a.aK.array[j + 2] = speed; }
+  const hostile = new Set(); // slots showing an enemy attack, so a cancelled attack can take its marker with it
+  function mark(p, r, color, life, kind, speed = 0, foe = false) { const t = now(), i = marks.next(t, life), a = marks.a; hostile[foe ? 'add' : 'delete'](i); const c = rgb(color), j = i * 3; a.aP.array[j] = p.x; a.aP.array[j + 1] = p.y; a.aP.array[j + 2] = p.z; a.aC.array[j] = c[0]; a.aC.array[j + 1] = c[1]; a.aC.array[j + 2] = c[2]; a.aT.array[i * 2] = t; a.aT.array[i * 2 + 1] = life; a.aK.array[j] = r; a.aK.array[j + 1] = kind; a.aK.array[j + 2] = speed; }
   bus.on('fx:ring', ({ pos, radius, color }) => mark(pos, radius * 1.1, color, 0.5, 0));
-  bus.on('fx:telegraph', ({ pos, radius, life, color }) => { mark(pos, radius, color, life, 1); });
+  bus.on('fx:telegraph', ({ pos, radius, life, color }) => { mark(pos, radius, color, life, 1, 0, true); });
   const zones = [];
-  bus.on('fx:zone', ({ pos, radius, life, color, kind }) => { mark(pos, radius, color, life, 2); zones.push({ pos: { ...pos }, r: radius, t: life, c: rgb(color), kind, e: 0 }); });
-  bus.on('fx:wave', ({ pos, speed, max, color }) => { mark(pos, max, color, (max - 0.5) / speed, 3, speed); burst({ pos, color: 0xa09a90, n: 22, speed: 7, life: 0.7, up: 2, smoke: true }); });
+  bus.on('fx:zone', ({ pos, radius, life, color, kind }) => { mark(pos, radius, color, life, 2, 0, kind !== 'heal'); zones.push({ pos: { ...pos }, r: radius, t: life, c: rgb(color), kind, e: 0 }); });
+  bus.on('fx:wave', ({ pos, speed, max, color }) => { mark(pos, max, color, (max - 0.5) / speed, 3, speed, true); burst({ pos, color: 0xa09a90, n: 22, speed: 7, life: 0.7, up: 2, smoke: true }); });
+
+  bus.on('fx:calm', () => { for (const i of hostile) marks.kill(i); hostile.clear(); for (let i = zones.length - 1; i >= 0; i--) if (zones[i].kind !== 'heal') zones.splice(i, 1); });
 
   // ---- decals ----
   const decals = ring(q, { aP: 3, aN: 3, aC: 3, aT: 2, aK: 2 }, 170, mat({
@@ -164,7 +167,7 @@ export function createFx(state, bus) {
     fragmentShader: 'uniform vec3 uC, uK; uniform float uTime; varying vec2 vU; varying float vA; void main(){ float r = length(vU); float a; if (uK.z > 1.5) a = (1.0 - abs(vU.x)) * (1.0 - abs(vU.y)) * 0.28; else a = smoothstep(1.0, 0.1, r); a *= vA; gl_FragColor = uK.z < 0.5 ? vec4(uC * a * 0.75, a * 0.8) : vec4(uC * a * 1.2, 0.0); }' }));
   wx.frustumCulled = false; wx.renderOrder = 27; S.add(wx);
   const weather = () => { const w = WX[state.world.weather]; wx.visible = !!w; if (!w) return; wg.instanceCount = w.n; wu.uV.value.set(...w.v); wu.uC.value.set(w.c); wu.uK.value.set(w.s, w.b, w.k); };
-  bus.on('arena:ready', () => { weather(); for (const r of rings) r.clear(); zones.length = queue.length = 0; });
+  bus.on('arena:ready', () => { weather(); for (const r of rings) r.clear(); NUM.clear(); zones.length = queue.length = 0; });
 
   drawAtlas(); document.fonts?.ready.then(drawAtlas);
   return {
