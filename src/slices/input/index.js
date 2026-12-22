@@ -39,5 +39,15 @@ export function createInput(state, bus) {
     try { await canvas.requestPointerLock({ unadjustedMovement: true }); return true; } catch { /* fall through: raw input unsupported */ }
     try { await canvas.requestPointerLock(); return true; } catch { return false; }
   }
-  return { lock, unlock: () => { if (state.autopilot) I.locked = false; else document.exitPointerLock?.(); } };
+  // Full screen. Browsers normally leave it on Esc, which is also our pause key, so
+  // where supported (Chrome, Edge) claim Esc: a tap pauses, holding it leaves.
+  const full = () => !!document.fullscreenElement;
+  async function toggleFull() {
+    try { if (full()) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* refused: stay as we are */ }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (full()) navigator.keyboard?.lock?.(['Escape']).catch(() => {}); else navigator.keyboard?.unlock?.();
+    bus.emit('fullscreen:changed');
+  });
+  return { full, toggleFull, canFull: !!document.fullscreenEnabled, lock, unlock: () => { if (state.autopilot) I.locked = false; else document.exitPointerLock?.(); } };
 }
