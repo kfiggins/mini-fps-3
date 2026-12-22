@@ -31,13 +31,13 @@ export function createPickups(state, bus) {
   });
   const clear = () => { list.length = 0; }; bus.on('run:start', clear); bus.on('arena:ready', clear); bus.on('wave:cleared', () => { vac = 3; }); bus.on('wave:start', () => { vac = 0; });
   function take(q) {
-    if (q.kind === 'scrap') { chain = chainT > 0 ? Math.min(12, chain + 1) : 0; chainT = 0.6; bus.emit('scrap:add', { amount: q.amount }); bus.emit('sfx', { id: 'pickup_scrap', vol: 0.5 }); return; }
+    if (q.kind === 'scrap') { chain = chainT > 0 ? Math.min(12, chain + 1) : 0; chainT = 0.6; bus.emit('scrap:add', { amount: q.amount * (state.drones?.collector && state.run?.phase === 'active' ? 1.25 : 1) }); bus.emit('sfx', { id: 'pickup_scrap', vol: 0.5 }); return; }
     if (q.kind === 'health') { bus.emit('heal', { amount: 25 }); bus.emit('sfx', { id: 'pickup_health' }); bus.emit('screenflash', { color: '#2dff8a', amount: 0.12 }); } if (q.kind === 'armor') { bus.emit('armor:add', { amount: 18 }); bus.emit('sfx', { id: 'pickup_ammo' }); } if (q.kind === 'core') { if (state.run) state.run.coresFound++; bus.emit('sfx', { id: 'pickup_core' }); bus.emit('hud:feed', { text: '+1 data core', color: '#c88aff' }); } if (q.kind === 'grenade') bus.emit('sfx', { id: 'pickup_grenade' }); if (q.kind === 'ammo') bus.emit('sfx', { id: 'pickup_ammo' }); bus.emit('pickup', { kind: q.kind });
   }
   return {
     drop,
     update(dt) {
-      chainT -= dt; vac -= dt; const s = state.stats || {}, R = (q) => (vac > 0 ? 99 : (q.kind === 'scrap' ? 5.2 : 3.2) * (s.magnet || 1) * (state.drones?.collector ? 3 : 1)), n = {}; for (const k in M) n[k] = 0; const w = state.world;
+      chainT -= dt; vac -= dt; const s = state.stats || {}, R = (q) => (vac > 0 ? 99 : (q.kind === 'scrap' ? 5.2 : 3.2) * (s.magnet || 1)), n = {}; for (const k in M) n[k] = 0; const w = state.world;
       for (let i = list.length - 1; i >= 0; i--) {
         const q = list[i]; q.t += dt; const dx = P.pos.x - q.x, dy = P.pos.y + 0.9 - q.y, dz = P.pos.z - q.z, d = Math.hypot(dx, dy, dz), want = q.kind !== 'health' || P.hp < P.maxHp - 1 || vac > 0;
         if (q.t > 0.35 && want && P.alive && d < R(q)) q.pull = true; if (q.pull && want) { q.sp = Math.min(38, (q.sp || 6) + dt * 60); const m = Math.min(d, q.sp * dt) / (d || 1); q.x += dx * m; q.y += dy * m; q.z += dz * m; if (d < 0.9) { list.splice(i, 1); take(q); continue; } }
